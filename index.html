@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CertVerify // 區塊鏈數位證書發行與驗證協議</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --navy: #0f172a;
+      --navy-soft: #1e293b;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+      --ok-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --info-text: #1e40af;
+      --radius: 14px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      word-break: break-all;
+    }
+
+    /* Sticky Top Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      color: #f8fafc;
+    }
+    .nav-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #3b82f6, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: -0.5px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.3px;
+    }
+    .brand-sub {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .dot.readonly { background: #38bdf8; }
+    .btn-ghost {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+    .btn-connect {
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-connect:hover:not(:disabled) { opacity: 0.92; }
+    .btn-connect:active:not(:disabled) { transform: scale(0.98); }
+
+    /* Hero Section */
+    .hero {
+      background: linear-gradient(160deg, #0f172a 0%, #1e293b 65%, #172554 100%);
+      color: #f8fafc;
+      padding: 36px 20px 64px;
+    }
+    .hero-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.65rem, 3.2vw, 2.3rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 680px;
+      color: #cbd5e1;
+      font-size: 0.96rem;
+    }
+    .hero-meta {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 0.83rem;
+      color: #94a3b8;
+    }
+    .hero-meta a {
+      color: #7dd3fc;
+      text-decoration: none;
+    }
+    .hero-meta a:hover { text-decoration: underline; }
+
+    /* Main Container */
+    .container {
+      max-width: 1040px;
+      width: 100%;
+      margin: -38px auto 0;
+      padding: 0 20px 48px;
+      flex: 1;
+    }
+
+    /* 3-Column KPI Dashboard */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .kpi-sub {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Numbered Tab Bar */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .tab-btn:hover { background: var(--surface-soft); color: var(--text); }
+    .tab-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+    }
+    .tab-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: rgba(148, 163, 184, 0.22);
+    }
+    .tab-btn.active .tab-num {
+      background: rgba(56, 189, 248, 0.25);
+      color: #7dd3fc;
+    }
+
+    /* Cards & Forms */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-header h2 {
+      margin: 0 0 4px;
+      font-size: 1.2rem;
+    }
+    .panel-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .badge-issuer { background: #dbeafe; color: #1d4ed8; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+
+    .field { margin-bottom: 18px; }
+    label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 7px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    /* Drag & Drop PDF Zone */
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 22px 16px;
+      text-align: center;
+      background: var(--surface-soft);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .dropzone input[type="file"] { display: none; }
+    .drop-title {
+      font-weight: 700;
+      font-size: 0.94rem;
+      margin-bottom: 4px;
+    }
+    .drop-hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .file-pill {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.82rem;
+      display: none;
+    }
+    .file-pill.show { display: block; }
+    .file-pill-name { font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .file-pill-hash { color: var(--primary); font-size: 0.78rem; }
+
+    /* Action Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-primary, .btn-danger, .btn-secondary {
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.93rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+    .btn-secondary {
+      background: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+    button:disabled { opacity: 0.52; cursor: not-allowed; }
+
+    .contract-note {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Result Box */
+    .result-box {
+      margin-top: 18px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      display: none;
+    }
+    .result-box.show { display: block; }
+    .result-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .result-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .result-err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+    .result-info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
+    .result-title { font-weight: 800; font-size: 1rem; margin-bottom: 4px; }
+    .result-body { font-size: 0.9rem; }
+    .result-detail {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      font-size: 0.82rem;
+      display: grid;
+      gap: 4px;
+    }
+    .result-box a { color: inherit; font-weight: 700; }
+
+    /* Event Log Table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* Footer Disclaimer */
+    .disclaimer {
+      margin-top: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid #3b82f6;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .disclaimer strong { color: var(--text); }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 768px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .tab-bar { grid-template-columns: repeat(2, 1fr); }
+      .panel { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Navbar -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="brand">
+        <div class="brand-logo">CV//</div>
+        <div>
+          <div class="brand-title">CertVerify</div>
+          <div class="brand-sub">On-Chain Certificate Protocol</div>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span class="pill">
+          <span id="netDot" class="dot readonly"></span>
+          <span id="networkText">Base Sepolia (唯讀)</span>
+        </span>
+        <span id="walletPill" class="pill hidden">
+          <span id="accountText" class="mono">-</span>
+        </span>
+        <button id="syncBtn" class="btn-ghost" type="button">↻ 同步</button>
+        <button id="connectBtn" class="btn-connect" type="button">連接錢包</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">BASE SEPOLIA TESTNET // GROUP 7 DEMO</span>
+      <h1>讓每一份數位證書，都能在鏈上即時驗證。</h1>
+      <p>
+        去中心化證書發行與防竄改驗證系統。原始 PDF 僅在您的瀏覽器本地計算 SHA-256 雜湊值、絕不上傳伺服器，任何第三方皆可獨立查驗發行真偽與撤銷狀態。
+      </p>
+      <div class="hero-meta">
+        <span>智慧合約：<a id="contractLink" class="mono" target="_blank" rel="noopener noreferrer">-</a></span>
+        <span>鏈上發行者：<span id="issuerText" class="mono">讀取中...</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <!-- 3-Column Live Dashboard -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">近期鏈上發證紀錄</div>
+        <div class="kpi-value" id="kpiIssued">-</div>
+        <div class="kpi-sub">由 CertificateIssued 事件即時統計</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">近期鏈上撤銷紀錄</div>
+        <div class="kpi-value" id="kpiRevoked">-</div>
+        <div class="kpi-sub">撤銷後同編號永久鎖定不可重發</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">目前錢包權限狀態</div>
+        <div class="kpi-value">
+          <span id="roleBadge" class="badge">唯讀查驗模式</span>
+        </div>
+        <div class="kpi-sub" id="roleHint">查驗證書不需連接錢包或支付 Gas</div>
+      </div>
+    </section>
+
+    <!-- Numbered Tabs -->
+    <div class="tab-bar" role="tablist">
+      <button id="tabVerify" class="tab-btn active" type="button"><span class="tab-num">1</span> 證書查驗</button>
+      <button id="tabIssue" class="tab-btn" type="button"><span class="tab-num">2</span> 發行證書</button>
+      <button id="tabRevoke" class="tab-btn" type="button"><span class="tab-num">3</span> 撤銷證書</button>
+      <button id="tabLogs" class="tab-btn" type="button"><span class="tab-num">4</span> 鏈上存證紀錄</button>
+    </div>
+
+    <!-- Tab 1: Verify -->
+    <section id="panelVerify" class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>第三方證書真偽查驗</h2>
+          <p class="panel-desc">公開讀取智慧合約狀態（view 函式），免連線錢包、免 Gas 費即可核對檔案是否遭竄改或撤銷。</p>
+        </div>
+        <span class="badge badge-ok">公開免付費</span>
+      </div>
+
+      <div class="field">
+        <label for="verifyId">步驟 A：輸入證書編號</label>
+        <input id="verifyId" type="text" maxlength="64" placeholder="例如：DEMO-VALID-01 或 WK2026-001" />
+      </div>
+
+      <div class="field">
+        <label>步驟 B：選取或拖曳要查驗的 PDF 檔案</label>
+        <div id="verifyDrop" class="dropzone">
+          <input id="verifyFile" type="file" accept=".pdf,application/pdf" />
+          <div class="drop-title">點擊選擇 PDF 檔案，或直接將檔案拖曳至此處</div>
+          <div class="drop-hint">檔案僅於本機瀏覽器計算 SHA-256，不會上傳至網路或區塊鏈</div>
+          <div id="verifyFilePill" class="file-pill">
+            <div id="verifyFileName" class="file-pill-name"></div>
+            <div id="verifyHashPreview" class="file-pill-hash mono"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="verifyBtn" class="btn-primary" type="button">立即比對鏈上紀錄</button>
+        <button id="verifyClearBtn" class="btn-secondary" type="button">清空重填</button>
+      </div>
+      <div class="contract-note">※ 合約回傳狀態碼：0 查無資料 ／ 1 驗證有效 ／ 2 文件不符 ／ 3 已撤銷</div>
+      <div id="verifyResult" class="result-box"></div>
+    </section>
+
+    <!-- Tab 2: Issue -->
+    <section id="panelIssue" class="panel hidden">
+      <div class="panel-header">
+        <div>
+          <h2>發行新數位證書上鏈</h2>
+          <p class="panel-desc">將證書編號與原始 PDF 的 SHA-256 雜湊值永久寫入 Base Sepolia 智慧合約。</p>
+        </div>
+        <span class="badge badge-issuer">限發行者 (onlyIssuer)</span>
+      </div>
+
+      <div class="field">
+        <label for="issueId">證書編號（1～64 bytes，不可與歷史編號重複）</label>
+        <input id="issueId" type="text" maxlength="64" placeholder="例如：WK2026-001" />
+      </div>
+
+      <div class="field">
+        <label>原始證書 PDF 檔案</label>
+        <div id="issueDrop" class="dropzone">
+          <input id="issueFile" type="file" accept=".pdf,application/pdf" />
+          <div class="drop-title">點擊選擇原始 PDF，或直接拖曳至此處</div>
+          <div class="drop-hint">系統將自動算出 32-byte SHA-256 雜湊值並帶入合約交易</div>
+          <div id="issueFilePill" class="file-pill">
+            <div id="issueFileName" class="file-pill-name"></div>
+            <div id="issueHashPreview" class="file-pill-hash mono"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="issueBtn" class="btn-primary" type="button">簽署並發行上鏈 (MetaMask)</button>
+      </div>
+      <div class="contract-note">※ 智慧合約自動透過 onlyIssuer 與 exists 檢查，非部署者錢包或重複編號皆會被直接攔截。</div>
+      <div id="issueResult" class="result-box"></div>
+    </section>
+
+    <!-- Tab 3: Revoke -->
+    <section id="panelRevoke" class="panel hidden">
+      <div class="panel-header">
+        <div>
+          <h2>撤銷已發行證書</h2>
+          <p class="panel-desc">若證書誤發或資格取消，發行者可即時於鏈上標記撤銷，防止舊 PDF 檔案繼續流傳。</p>
+        </div>
+        <span class="badge badge-err">不可逆操作 · 限發行者</span>
+      </div>
+
+      <div class="field">
+        <label for="revokeId">要撤銷的證書編號</label>
+        <input id="revokeId" type="text" maxlength="64" placeholder="輸入欲撤銷的證書編號，例如：WK2026-001" />
+      </div>
+
+      <div class="btn-row">
+        <button id="revokeBtn" class="btn-danger" type="button">簽署撤銷交易 (MetaMask)</button>
+      </div>
+      <div class="contract-note">※ 撤銷後該證書查驗結果將立即變為「已撤銷」，且原編號無法再次重新發行。</div>
+      <div id="revokeResult" class="result-box"></div>
+    </section>
+
+    <!-- Tab 4: Event Logs -->
+    <section id="panelLogs" class="panel hidden">
+      <div class="panel-header">
+        <div>
+          <h2>最新鏈上交易存證 (Event Log)</h2>
+          <p class="panel-desc">直接自 Base Sepolia 讀取合約發出的公開事件日誌，點選「帶入查驗」可快速測試。</p>
+        </div>
+        <div class="btn-row">
+          <button id="refreshLogsBtn" class="btn-secondary" type="button">↻ 重新讀取事件</button>
+          <a id="explorerEventsLink" class="btn-secondary" style="text-decoration:none;" target="_blank" rel="noopener noreferrer">前往 BaseScan 查驗完整紀錄 ↗</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>事件類型</th>
+              <th>證書編號</th>
+              <th>區塊高度</th>
+              <th>交易雜湊 (BaseScan)</th>
+              <th>快速操作</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody">
+            <tr><td colspan="5" class="empty-state">正在同步鏈上事件...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Privacy & Limitations Footer -->
+    <footer class="disclaimer">
+      <strong>隱私保護與上鏈限制說明：</strong>
+      本系統採鏈上／鏈下資料分流設計，原始 PDF 與個資不寫入區塊鏈；區塊鏈僅存證「證書編號、SHA-256 雜湊、發證時間與撤銷狀態」。區塊鏈能確保指定發行者曾登記該文件且未被竄改，查驗者仍須確認發行者官方公布之合約地址。本展示使用虛構編號與測試文件，無真實學生資料。
+    </footer>
+  </main>
+
+  <script>
+    // ====== 請修改這裡：貼上部署到 Base Sepolia 的 42 碼合約地址 ======
+    const CONTRACT_ADDRESS = "0x1051b3FDB4307Bb29568456A094DE3CE74972c95";
+    // ===============================================================
+
+    const TARGET_CHAIN_ID = 84532n;
+    const TARGET_CHAIN_HEX = "0x14a34";
+    const RPC_URL = "https://sepolia.base.org";
+    const EXPLORER_URL = "https://sepolia.basescan.org";
+
+    const CONTRACT_ABI = [
+      "function issuer() view returns (address)",
+      "function issueCertificate(string certId, bytes32 documentHash)",
+      "function verifyCertificate(string certId, bytes32 documentHash) view returns (uint8)",
+      "function revokeCertificate(string certId)",
+      "function certificates(string) view returns (bytes32 documentHash, uint256 issuedAt, bool exists, bool revoked)",
+      "event CertificateIssued(string certId, bytes32 documentHash)",
+      "event CertificateRevoked(string certId)"
+    ];
+
+    const readProvider = new ethers.JsonRpcProvider(RPC_URL);
+    let readContract = null;
+    let browserProvider = null;
+    let signer = null;
+    let writeContract = null;
+    let currentAccount = null;
+    let onChainIssuer = null;
+
+    let selectedVerifyFile = null;
+    let selectedIssueFile = null;
+    const sessionEvents = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function shortAddr(addr) {
+      return addr ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : "-";
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function showBox(el, type, title, body, details = [], txHash = null) {
+      el.className = `result-box show result-${type}`;
+      el.textContent = "";
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "result-title";
+      titleEl.textContent = title;
+      el.appendChild(titleEl);
+
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "result-body";
+      bodyEl.textContent = body;
+      el.appendChild(bodyEl);
+
+      if (details.length > 0 || txHash) {
+        const detailWrap = document.createElement("div");
+        detailWrap.className = "result-detail";
+
+        details.forEach((line) => {
+          const row = document.createElement("div");
+          row.className = line.mono ? "mono" : "";
+          row.textContent = line.text;
+          detailWrap.appendChild(row);
+        });
+
+        if (txHash) {
+          const linkRow = document.createElement("div");
+          const a = document.createElement("a");
+          a.href = `${EXPLORER_URL}/tx/${txHash}`;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = `前往 BaseScan 檢視交易紀錄 (${shortAddr(txHash)}) ↗`;
+          linkRow.appendChild(a);
+          detailWrap.appendChild(linkRow);
+        }
+
+        el.appendChild(detailWrap);
+      }
+    }
+
+    async function computeSha256(file) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("目前環境不支援瀏覽器 SHA-256 計算，請透過 HTTPS 或 localhost 開啟。");
+      }
+      const buffer = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      const hex = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      return "0x" + hex;
+    }
+
+    function parseError(err) {
+      if (err?.code === "ACTION_REJECTED" || err?.code === 4001 || err?.info?.error?.code === 4001) {
+        return "您已在 MetaMask 取消簽署本次交易。";
+      }
+      const msg = err?.reason || err?.shortMessage || err?.message || "未知錯誤";
+      if (msg.includes("Only issuer")) return "權限遭合約拒絕：目前錢包並非此合約的發行者。";
+      if (msg.includes("already exists")) return "發行失敗：此證書編號已存在於鏈上，不可重複發行。";
+      if (msg.includes("does not exist")) return "撤銷失敗：鏈上查無此證書編號。";
+      if (msg.includes("already revoked")) return "撤銷失敗：此證書先前已被撤銷。";
+      return `操作失敗：${msg}`;
+    }
+
+    // Tab Navigation
+    const tabs = [
+      { btn: "tabVerify", panel: "panelVerify" },
+      { btn: "tabIssue", panel: "panelIssue" },
+      { btn: "tabRevoke", panel: "panelRevoke" },
+      { btn: "tabLogs", panel: "panelLogs" }
+    ];
+    function switchTab(targetBtnId) {
+      tabs.forEach(({ btn, panel }) => {
+        const active = btn === targetBtnId;
+        $(btn).classList.toggle("active", active);
+        $(panel).classList.toggle("hidden", !active);
+      });
+    }
+    tabs.forEach(({ btn }) => $(btn).addEventListener("click", () => switchTab(btn)));
+
+    // Dropzone Binder
+    function setupDropzone(dropId, inputId, pillId, nameId, hashId, onFileSelect) {
+      const drop = $(dropId);
+      const input = $(inputId);
+
+      async function handleFile(file) {
+        if (!file) return;
+        onFileSelect(file);
+        $(pillId).classList.add("show");
+        $(nameId).textContent = `已選取：${file.name} (${formatBytes(file.size)})`;
+        $(hashId).textContent = "正在本機計算 SHA-256 雜湊值...";
+        try {
+          const hash = await computeSha256(file);
+          $(hashId).textContent = `SHA-256: ${hash}`;
+        } catch (err) {
+          $(hashId).textContent = err.message;
+        }
+      }
+
+      drop.addEventListener("click", () => input.click());
+      input.addEventListener("change", (e) => handleFile(e.target.files[0]));
+      drop.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        drop.classList.add("dragover");
+      });
+      drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
+      drop.addEventListener("drop", (e) => {
+        e.preventDefault();
+        drop.classList.remove("dragover");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    setupDropzone("verifyDrop", "verifyFile", "verifyFilePill", "verifyFileName", "verifyHashPreview", (f) => {
+      selectedVerifyFile = f;
+    });
+    setupDropzone("issueDrop", "issueFile", "issueFilePill", "issueFileName", "issueHashPreview", (f) => {
+      selectedIssueFile = f;
+    });
+
+    $("verifyClearBtn").addEventListener("click", () => {
+      $("verifyId").value = "";
+      $("verifyFile").value = "";
+      selectedVerifyFile = null;
+      $("verifyFilePill").classList.remove("show");
+      $("verifyResult").classList.remove("show");
+    });
+
+    // Role Badge Update
+    function updateRoleBadge() {
+      const badge = $("roleBadge");
+      const hint = $("roleHint");
+      if (!currentAccount) {
+        badge.textContent = "唯讀查驗模式";
+        badge.className = "badge";
+        hint.textContent = "查驗證書不需連接錢包或支付 Gas";
+        return;
+      }
+      if (onChainIssuer && currentAccount.toLowerCase() === onChainIssuer.toLowerCase()) {
+        badge.textContent = "發行者 (Issuer)";
+        badge.className = "badge badge-issuer";
+        hint.textContent = "已驗證為合約部署者，可執行發證與撤銷";
+      } else {
+        badge.textContent = "一般查驗者";
+        badge.className = "badge";
+        hint.textContent = "可免費查驗；發行與撤銷操作將被合約權限阻擋";
+      }
+    }
+
+    // Load Recent On-Chain Events (Safe 9,500 block window for public RPC)
+    async function loadRecentEvents() {
+      const tbody = $("logsTableBody");
+      if (!readContract) return;
+
+      tbody.textContent = "";
+      const loadingTr = document.createElement("tr");
+      const loadingTd = document.createElement("td");
+      loadingTd.colSpan = 5;
+      loadingTd.className = "empty-state";
+      loadingTd.textContent = "正在從 Base Sepolia 同步最新事件...";
+      loadingTr.appendChild(loadingTd);
+      tbody.appendChild(loadingTr);
+
+      const merged = new Map();
+      sessionEvents.forEach((ev) => merged.set(ev.key, ev));
+
+      try {
+        const latest = await readProvider.getBlockNumber();
+        const fromBlock = Math.max(0, latest - 9500);
+        const [issuedLogs, revokedLogs] = await Promise.all([
+          readContract.queryFilter(readContract.filters.CertificateIssued(), fromBlock, latest),
+          readContract.queryFilter(readContract.filters.CertificateRevoked(), fromBlock, latest)
+        ]);
+
+        issuedLogs.forEach((log) => {
+          const key = `${log.transactionHash}-${log.index}`;
+          merged.set(key, {
+            key,
+            type: "issued",
+            certId: String(log.args[0]),
+            blockNumber: log.blockNumber,
+            txHash: log.transactionHash
+          });
+        });
+
+        revokedLogs.forEach((log) => {
+          const key = `${log.transactionHash}-${log.index}`;
+          merged.set(key, {
+            key,
+            type: "revoked",
+            certId: String(log.args[0]),
+            blockNumber: log.blockNumber,
+            txHash: log.transactionHash
+          });
+        });
+      } catch (e) {
+        // Public RPC may throttle getLogs; keep session events & degrade gracefully
+      }
+
+      const list = Array.from(merged.values()).sort((a, b) => (b.blockNumber || 0) - (a.blockNumber || 0));
+      const issuedCount = list.filter((i) => i.type === "issued").length;
+      const revokedCount = list.filter((i) => i.type === "revoked").length;
+
+      $("kpiIssued").textContent = `${issuedCount} 筆`;
+      $("kpiRevoked").textContent = `${revokedCount} 筆`;
+
+      tbody.textContent = "";
+      if (list.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.className = "empty-state";
+        td.textContent = "近期區塊內尚無事件紀錄；發證或撤銷後會即時顯示於此，亦可點右上方前往 BaseScan 檢視完整歷史。";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      list.forEach((item) => {
+        const tr = document.createElement("tr");
+
+        const tdType = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = item.type === "issued" ? "badge badge-ok" : "badge badge-err";
+        badge.textContent = item.type === "issued" ? "發行證書" : "撤銷證書";
+        tdType.appendChild(badge);
+        tr.appendChild(tdType);
+
+        const tdId = document.createElement("td");
+        tdId.className = "mono";
+        tdId.style.fontWeight = "700";
+        tdId.textContent = item.certId;
+        tr.appendChild(tdId);
+
+        const tdBlock = document.createElement("td");
+        tdBlock.className = "mono";
+        tdBlock.textContent = item.blockNumber ? `#${item.blockNumber}` : "已確認";
+        tr.appendChild(tdBlock);
+
+        const tdTx = document.createElement("td");
+        const a = document.createElement("a");
+        a.href = `${EXPLORER_URL}/tx/${item.txHash}`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.className = "mono";
+        a.textContent = `${shortAddr(item.txHash)} ↗`;
+        tdTx.appendChild(a);
+        tr.appendChild(tdTx);
+
+        const tdAct = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-secondary";
+        btn.textContent = "帶入查驗";
+        btn.addEventListener("click", () => {
+          $("verifyId").value = item.certId;
+          switchTab("tabVerify");
+          $("verifyId").focus();
+        });
+        tdAct.appendChild(btn);
+        tr.appendChild(tdAct);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function initReadOnly() {
+      const link = $("contractLink");
+      const eventsLink = $("explorerEventsLink");
+
+      if (!ethers.isAddress(CONTRACT_ADDRESS)) {
+        link.textContent = "尚未設定有效合約地址";
+        link.removeAttribute("href");
+        eventsLink.removeAttribute("href");
+        $("issuerText").textContent = "請先於程式碼填入 CONTRACT_ADDRESS";
+        $("kpiIssued").textContent = "-";
+        $("kpiRevoked").textContent = "-";
+        return;
+      }
+
+      link.textContent = shortAddr(CONTRACT_ADDRESS);
+      link.href = `${EXPLORER_URL}/address/${CONTRACT_ADDRESS}`;
+      eventsLink.href = `${EXPLORER_URL}/address/${CONTRACT_ADDRESS}#events`;
+      readContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, readProvider);
+
+      try {
+        onChainIssuer = await readContract.issuer();
+        $("issuerText").textContent = shortAddr(onChainIssuer);
+        updateRoleBadge();
+      } catch (e) {
+        $("issuerText").textContent = "無法讀取（請確認合約地址位於 Base Sepolia）";
+      }
+
+      await loadRecentEvents();
+    }
+
+    async function ensureBaseSepolia() {
+      const chainHex = await window.ethereum.request({ method: "eth_chainId" });
+      if (BigInt(chainHex) === TARGET_CHAIN_ID) return;
+
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: TARGET_CHAIN_HEX }]
+        });
+      } catch (switchErr) {
+        const code = switchErr?.code ?? switchErr?.data?.originalError?.code;
+        if (code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: TARGET_CHAIN_HEX,
+              chainName: "Base Sepolia",
+              nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+              rpcUrls: [RPC_URL],
+              blockExplorerUrls: [EXPLORER_URL]
+            }]
+          });
+        } else {
+          throw switchErr;
+        }
+      }
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        alert("未偵測到 MetaMask，請先安裝瀏覽器錢包擴充功能。");
+        return;
+      }
+      if (!ethers.isAddress(CONTRACT_ADDRESS)) {
+        alert("請先在 index.html 中填入有效的 Base Sepolia 合約地址。");
+        return;
+      }
+
+      const btn = $("connectBtn");
+      btn.disabled = true;
+      btn.textContent = "連接中...";
+      try {
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        await ensureBaseSepolia();
+        browserProvider = new ethers.BrowserProvider(window.ethereum);
+        signer = await browserProvider.getSigner();
+        currentAccount = await signer.getAddress();
+        writeContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+        $("netDot").className = "dot online";
+        $("networkText").textContent = "Base Sepolia (84532)";
+        $("walletPill").classList.remove("hidden");
+        $("accountText").textContent = shortAddr(currentAccount);
+        btn.textContent = "錢包已連線";
+        updateRoleBadge();
+      } catch (err) {
+        alert(parseError(err));
+        btn.textContent = "連接錢包";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // 1. Verify Certificate
+    $("verifyBtn").addEventListener("click", async () => {
+      const box = $("verifyResult");
+      if (!readContract) return showBox(box, "err", "系統尚未完成設定", "請先在 index.html 設定合約地址。");
+
+      const certId = $("verifyId").value.trim();
+      if (!certId) return showBox(box, "warn", "缺少證書編號", "請先輸入要查驗的證書編號。");
+      if (!selectedVerifyFile) return showBox(box, "warn", "尚未選取檔案", "請點擊或拖曳要查驗的 PDF 檔案。");
+
+      const btn = $("verifyBtn");
+      btn.disabled = true;
+      showBox(box, "info", "查驗中...", "正在本機計算 SHA-256 並向 Base Sepolia 查詢合約狀態。");
+
+      try {
+        const localHash = await computeSha256(selectedVerifyFile);
+        const statusCode = Number(await readContract.verifyCertificate(certId, localHash));
+
+        if (statusCode === 0) {
+          showBox(box, "warn", "查無此證書紀錄（狀態碼 0）", `鏈上找不到編號「${certId}」的發行紀錄，請確認編號是否正確。`);
+        } else {
+          const cert = await readContract.certificates(certId);
+          const issuedDate = new Date(Number(cert.issuedAt) * 1000).toLocaleString("zh-TW");
+          const chainHash = cert.documentHash;
+
+          if (statusCode === 1) {
+            showBox(box, "ok", "驗證通過：證書有效（狀態碼 1）", `編號「${certId}」與鏈上存證雜湊完全相符，確認由指定發行者簽發且未遭修改。`, [
+              { text: `發行時間：${issuedDate}` },
+              { text: `鏈上 SHA-256：${chainHash}`, mono: true }
+            ]);
+          } else if (statusCode === 2) {
+            showBox(box, "err", "警告：文件內容不符（狀態碼 2）", `編號「${certId}」確實存在，但您提供的 PDF 雜湊值與鏈上存證不一致，檔案可能遭到竄改。`, [
+              { text: `原發證時間：${issuedDate}` },
+              { text: `本機檔案雜湊：${localHash}`, mono: true },
+              { text: `鏈上原始雜湊：${chainHash}`, mono: true }
+            ]);
+          } else if (statusCode === 3) {
+            showBox(box, "err", "證書已撤銷（狀態碼 3）", `編號「${certId}」已被發行者於鏈上正式撤銷，目前已失效。`, [
+              { text: `原發證時間：${issuedDate}` }
+            ]);
+          }
+        }
+      } catch (err) {
+        showBox(box, "err", "查驗失敗", parseError(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // 2. Issue Certificate
+    $("issueBtn").addEventListener("click", async () => {
+      const box = $("issueResult");
+      if (!writeContract) return showBox(box, "warn", "尚未連接錢包", "請先點擊右上角「連接錢包」並使用發行者帳號。");
+
+      const certId = $("issueId").value.trim();
+      if (!certId || new TextEncoder().encode(certId).length > 64) {
+        return showBox(box, "warn", "編號格式不符", "請輸入 1～64 bytes 以內的證書編號。");
+      }
+      if (!selectedIssueFile) return showBox(box, "warn", "尚未選取原始 PDF", "請先選取或拖曳原始證書 PDF。");
+
+      const btn = $("issueBtn");
+      btn.disabled = true;
+      try {
+        await ensureBaseSepolia();
+        showBox(box, "info", "等待 MetaMask 簽署...", "正在計算檔案 SHA-256 並請求錢包確認發證交易。");
+        const docHash = await computeSha256(selectedIssueFile);
+        const tx = await writeContract.issueCertificate(certId, docHash);
+        showBox(box, "info", "交易已廣播，等待區塊確認中...", "Base Sepolia 約需數秒出塊，請勿關閉頁面。", [], tx.hash);
+        const receipt = await tx.wait();
+
+        sessionEvents.unshift({
+          key: `${tx.hash}-local`,
+          type: "issued",
+          certId,
+          blockNumber: receipt?.blockNumber || null,
+          txHash: tx.hash
+        });
+        loadRecentEvents();
+
+        showBox(box, "ok", "證書發行成功！", `編號「${certId}」已永久寫入 Base Sepolia 區塊鏈。`, [
+          { text: `寫入雜湊：${docHash}`, mono: true }
+        ], tx.hash);
+      } catch (err) {
+        showBox(box, "err", "發證未完成", parseError(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // 3. Revoke Certificate
+    $("revokeBtn").addEventListener("click", async () => {
+      const box = $("revokeResult");
+      if (!writeContract) return showBox(box, "warn", "尚未連接錢包", "請先點擊右上角「連接錢包」並使用發行者帳號。");
+
+      const certId = $("revokeId").value.trim();
+      if (!certId) return showBox(box, "warn", "缺少證書編號", "請輸入欲撤銷的證書編號。");
+
+      const btn = $("revokeBtn");
+      btn.disabled = true;
+      try {
+        await ensureBaseSepolia();
+        showBox(box, "info", "等待 MetaMask 簽署...", "請於 MetaMask 視窗確認撤銷交易。");
+        const tx = await writeContract.revokeCertificate(certId);
+        showBox(box, "info", "撤銷交易已廣播，等待確認中...", "等待 Base Sepolia 寫入區塊。", [], tx.hash);
+        const receipt = await tx.wait();
+
+        sessionEvents.unshift({
+          key: `${tx.hash}-local`,
+          type: "revoked",
+          certId,
+          blockNumber: receipt?.blockNumber || null,
+          txHash: tx.hash
+        });
+        loadRecentEvents();
+
+        showBox(box, "ok", "撤銷完成！", `編號「${certId}」已於鏈上標記為無效，再次查驗將顯示「已撤銷」。`, [], tx.hash);
+      } catch (err) {
+        showBox(box, "err", "撤銷未完成", parseError(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("connectBtn").addEventListener("click", connectWallet);
+    $("syncBtn").addEventListener("click", () => initReadOnly());
+    $("refreshLogsBtn").addEventListener("click", () => loadRecentEvents());
+
+    if (window.ethereum) {
+      window.ethereum.on("accountsChanged", () => window.location.reload());
+      window.ethereum.on("chainChanged", () => window.location.reload());
+    }
+
+    initReadOnly();
+  </script>
+</body>
+</html>
