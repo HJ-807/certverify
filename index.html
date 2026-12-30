@@ -630,7 +630,7 @@
         <label>原始證書 PDF 檔案</label>
         <div id="issueDrop" class="dropzone">
           <input id="issueFile" type="file" accept=".pdf,application/pdf" />
-          <div class="drop-title">點擊選擇原始 PDF，或直接拖曳至此處</div>
+          <div class="drop-title">點擊選擇原始 PDF，或直接將檔案拖曳至此處</div>
           <div class="drop-hint">系統將自動算出 32-byte SHA-256 雜湊值並帶入合約交易</div>
           <div id="issueFilePill" class="file-pill">
             <div id="issueFileName" class="file-pill-name"></div>
@@ -901,7 +901,7 @@
       }
     }
 
-    // Load Recent On-Chain Events (Safe 9,500 block window for public RPC)
+    // Load Recent On-Chain Events (1,000 block window for public RPC stability)
     async function loadRecentEvents() {
       const tbody = $("logsTableBody");
       if (!readContract) return;
@@ -911,7 +911,7 @@
       const loadingTd = document.createElement("td");
       loadingTd.colSpan = 5;
       loadingTd.className = "empty-state";
-      loadingTd.textContent = "正在從 Base Sepolia 同步最新事件...";
+      loadingTd.textContent = "正在從 Base Sepolia 同步最新事件 (最近 1,000 個區塊)...";
       loadingTr.appendChild(loadingTd);
       tbody.appendChild(loadingTr);
 
@@ -920,7 +920,7 @@
 
       try {
         const latest = await readProvider.getBlockNumber();
-        const fromBlock = Math.max(0, latest - 9500);
+        const fromBlock = Math.max(0, latest - 1000);
         const [issuedLogs, revokedLogs] = await Promise.all([
           readContract.queryFilter(readContract.filters.CertificateIssued(), fromBlock, latest),
           readContract.queryFilter(readContract.filters.CertificateRevoked(), fromBlock, latest)
@@ -948,7 +948,20 @@
           });
         });
       } catch (e) {
-        // Public RPC may throttle getLogs; keep session events & degrade gracefully
+        console.error("loadRecentEvents 錯誤:", e);
+        const msg = e?.shortMessage || e?.message || "未知錯誤";
+        if (merged.size === 0) {
+          tbody.textContent = "";
+          const errTr = document.createElement("tr");
+          const errTd = document.createElement("td");
+          errTd.colSpan = 5;
+          errTd.className = "empty-state";
+          errTd.style.color = "#b91c1c";
+          errTd.textContent = `同步事件失敗（公共節點可能暫時限流）：${msg}。請稍候 5 秒再按「↻ 同步」，或改用「1 證書查驗」手動核對。`;
+          errTr.appendChild(errTd);
+          tbody.appendChild(errTr);
+          return;
+        }
       }
 
       const list = Array.from(merged.values()).sort((a, b) => (b.blockNumber || 0) - (a.blockNumber || 0));
